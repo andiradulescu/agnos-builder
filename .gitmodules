@@ -1,9 +1,12 @@
 [submodule "edk2_tici"]
   path = edk2_tici
   url = ../../commaai/edk2_tici.git
+  ignore = dirty
 [submodule "agnos-firmware"]
   path = agnos-firmware
   url = ../../commaai/agnos-firmware.git
+  ignore = dirty
 [submodule "agnos-kernel-sdm845"]
   path = agnos-kernel-sdm845
   url = ../../commaai/agnos-kernel-sdm845.git
+  ignore = dirty
