@@ -1,4 +1,23 @@
-FROM agnos-builder-rw as weston-builder
+# FROM agnos-builder-rw as weston-builder
+FROM scratch AS weston-builder
+ADD ubuntu-base-20.04.1-base-arm64.tar.gz /
+
+# Build folder
+RUN mkdir -p /tmp/agnos
+
+# Stop on error
+RUN set -xe
+
+ENV USERNAME=comma
+ENV PASSWD=comma
+ENV HOST=tici
+
+# Base system setup
+RUN echo "resolvconf resolvconf/linkify-resolvconf boolean false" | debconf-set-selections
+COPY ./base_setup.sh /tmp/agnos
+RUN /tmp/agnos/base_setup.sh
+
+
 
 RUN curl https://bootstrap.pypa.io/get-pip.py | python3
 RUN pip install meson ninja
@@ -56,14 +75,19 @@ RUN meson builddir/
 RUN ninja -C builddir/ install
 
 # clone latest Weston
-RUN git clone https://gitlab.freedesktop.org/wayland/weston /root/workspace/weston
+RUN git clone https://gitlab.freedesktop.org/wayland/weston /root/workspace/weston && \
+    cd /root/workspace/weston && \
+    git checkout 8.0.0
 WORKDIR /root/workspace/weston
 # needed by weston
-RUN apt install --no-install-recommends -yq wayland-protocols liblcms2-2 liblcms2-dev freerdp2-dev libxcb-composite0-dev libcolord-dev
+RUN apt install --no-install-recommends -yq \
+    wayland-protocols liblcms2-2 liblcms2-dev freerdp2-dev libxcb-composite0-dev libcolord-dev \
+    libxkbcommon-dev libinput-dev libjpeg-dev libsystemd-dev cmake libdbus-1-dev libva-dev
 # to get rid of -Dremoting=false you need this and gstreamer-allocators, and i couldnt find allocators so...
 # RUN apt install --no-install-recommends -yq libgstreamer1.0-dev
 # RUN apt download libgbm-dev && ar x libgbm-dev_21.0.3-0ubuntu0.3~20.04.4_arm64.deb && tar -xf data.tar.xz
 
+# RUN apt list --installed && exit 1
 
 RUN apt-get -o Dpkg::Options::="--force-overwrite" install -yq libgbm-dev
 
