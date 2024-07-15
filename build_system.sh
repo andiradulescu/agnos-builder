@@ -56,10 +56,14 @@ echo "Creating empty filesystem"
 docker exec $MOUNT_CONTAINER_ID fallocate -l $ROOTFS_IMAGE_SIZE $ROOTFS_IMAGE
 docker exec $MOUNT_CONTAINER_ID mkfs.ext4 $ROOTFS_IMAGE > /dev/null
 
+# Explicitly set up loop device
+LOOP_DEV=$(docker exec $MOUNT_CONTAINER_ID losetup -f --show $ROOTFS_IMAGE)
+echo "Using loop device: $LOOP_DEV"
+
 # Mount filesystem
 echo "Mounting empty filesystem"
 docker exec $MOUNT_CONTAINER_ID mkdir -p $ROOTFS_DIR
-docker exec $MOUNT_CONTAINER_ID mount -o loop $ROOTFS_IMAGE $ROOTFS_DIR
+docker exec $MOUNT_CONTAINER_ID mount -o loop $LOOP_DEV $ROOTFS_DIR
 
 # Extract image
 echo "Extracting docker image"
@@ -87,9 +91,13 @@ GIT_HASH=$(git --git-dir=$DIR/.git rev-parse HEAD)
 docker exec -w $ROOTFS_DIR $MOUNT_CONTAINER_ID bash -c "printf \"$GIT_HASH\n$DATETIME\" > BUILD"
 
 # Unmount image
-echo "Unmount filesystem"
-docker exec $MOUNT_CONTAINER_ID umount -l $ROOTFS_DIR
-docker rm -f $MOUNT_CONTAINER_ID > /dev/null
+umount() {
+  echo "Unmount filesystem"
+  docker exec $MOUNT_CONTAINER_ID umount -l $ROOTFS_DIR
+  docker rm -f $MOUNT_CONTAINER_ID > /dev/null
+}
+trap umount EXIT SIGINT SIGTERM
+umount
 
 cd $DIR
 
