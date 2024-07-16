@@ -39,7 +39,7 @@ dependencies = [
   "pydub",
   "pyjwt",
   "pylint",
-#"pyopencl == 2024.1", #FIXME: has some installation errors
+  "pyopencl == 2024.1",
   "pyserial",
   "pytest",
   "pytest-cov",
