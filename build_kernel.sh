@@ -6,6 +6,8 @@ DEFCONFIG=tici_defconfig
 DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" >/dev/null && pwd)"
 cd $DIR
 
+OUTPUT_DIR=$DIR/output
+
 if ! command -v docker &> /dev/null; then
   echo "Docker is not installed. Please install Docker and try again."
   echo "https://docs.docker.com/engine/install/"
@@ -19,8 +21,11 @@ if ! command -v git &> /dev/null; then
 fi
 
 # Clone kernel if not done already
-if git submodule status --cached agnos-kernel-sdm845/ | grep "^-"; then
-  git submodule update --init agnos-kernel-sdm845
+# macOS is usually case-insensitive, so we don't clone it here
+if [[ "$OSTYPE" != "darwin"* ]]; then
+  if git submodule status --cached agnos-kernel-sdm845/ | grep "^-"; then
+    git submodule update --init agnos-kernel-sdm845
+  fi
 fi
 
 # Setup kernel build container
@@ -28,8 +33,14 @@ if ! docker inspect agnos-kernel &>/dev/null; then
   echo "Building agnos-kernel docker image"
   docker build -f Dockerfile.kernel -t agnos-kernel $DIR
 fi
+
 echo "Starting agnos-kernel container"
-CONTAINER_ID=$(docker run -d --privileged -v $DIR:$DIR -w $DIR/agnos-kernel-sdm845 agnos-kernel)
+if [[ "$OSTYPE" == "darwin"* ]]; then
+  # macOS is usually case-insensitive, so we only mount OUTPUT_DIR and TOOLS
+  CONTAINER_ID=$(docker run -d --privileged -v $OUTPUT_DIR:$OUTPUT_DIR -v $TOOLS:$TOOLS -w $DIR agnos-kernel)
+else
+  CONTAINER_ID=$(docker run -d --privileged -v $DIR:$DIR -w $DIR agnos-kernel)
+fi
 
 # Cleanup container on exit
 trap "echo \"Cleaning up container:\"; \
@@ -39,7 +50,6 @@ docker container rm -f $CONTAINER_ID" EXIT
 build_kernel() {
   TOOLS=$DIR/tools
   TMP_DIR=/tmp/agnos-builder-tmp
-  OUTPUT_DIR=$DIR/output
   BOOT_IMG=./boot.img
 
   # Build parameters
@@ -51,6 +61,10 @@ build_kernel() {
 
     $DIR/tools/extract_tools.sh
   fi
+
+  
+
+  cd agnos-kernel-sdm845
 
   # Build arm64 arch
   export ARCH=arm64
@@ -104,4 +118,4 @@ USERNAME=$(whoami)
 docker exec $CONTAINER_ID bash -c "useradd --uid $(id -u) -U -m $USERNAME"
 
 # Run build_kernel in container
-docker exec -u $USERNAME $CONTAINER_ID bash -c "export DEFCONFIG=$DEFCONFIG; export DIR=$DIR; $(declare -f build_kernel); build_kernel"
+docker exec -u $USERNAME $CONTAINER_ID bash -c "export DEFCONFIG=$DEFCONFIG; export DIR=$DIR; export OUTPUT_DIR=$OUTPUT_DIR; $(declare -f build_kernel); build_kernel"
