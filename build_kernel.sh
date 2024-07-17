@@ -18,18 +18,13 @@ if ! command -v git &> /dev/null; then
   exit 1
 fi
 
-# Clone kernel if not done already
-if git submodule status --cached agnos-kernel-sdm845/ | grep "^-"; then
-  git submodule update --init agnos-kernel-sdm845
-fi
-
 # Setup kernel build container
 if ! docker inspect agnos-kernel &>/dev/null; then
   echo "Building agnos-kernel docker image"
   docker build -f Dockerfile.kernel -t agnos-kernel $DIR
 fi
 echo "Starting agnos-kernel container"
-CONTAINER_ID=$(docker run -d --privileged -v $DIR:$DIR -w $DIR/agnos-kernel-sdm845 agnos-kernel)
+CONTAINER_ID=$(docker run -d --privileged -v $DIR:$DIR -w $DIR agnos-kernel)
 
 # Cleanup container on exit
 trap "echo \"Cleaning up container:\"; \
@@ -41,6 +36,22 @@ build_kernel() {
   TMP_DIR=/tmp/agnos-builder-tmp
   OUTPUT_DIR=$DIR/output
   BOOT_IMG=./boot.img
+
+  # macOS is usually case-insensitive
+  # fake the path to be outside of $DIR
+  if [[ "$OSTYPE_HOST" == "darwin"* ]]; then
+    rm -r agnos-kernel-sdm845
+    mkdir -p /tmp/agnos-kernel-sdm845
+    ln -s /tmp/agnos-kernel-sdm845 $DIR/agnos-kernel-sdm845
+    echo "macOS: faking path $(ls -al | grep agnos-kernel-sdm845)"
+  fi
+
+  # Clone kernel if not done already
+  if git submodule status --cached agnos-kernel-sdm845/ | grep "^-"; then
+    git submodule update --init agnos-kernel-sdm845
+  fi
+  echo "macOS: faking path $(ls -al | grep agnos-kernel-sdm845)"
+  cd agnos-kernel-sdm845
 
   # Build parameters
   ARCH=$(uname -m)
@@ -104,4 +115,4 @@ USERNAME=$(whoami)
 docker exec $CONTAINER_ID bash -c "useradd --uid $(id -u) -U -m $USERNAME"
 
 # Run build_kernel in container
-docker exec -u $USERNAME $CONTAINER_ID bash -c "export DEFCONFIG=$DEFCONFIG; export DIR=$DIR; $(declare -f build_kernel); build_kernel"
+docker exec -u $USERNAME $CONTAINER_ID bash -c "set -e; export DEFCONFIG=$DEFCONFIG; export DIR=$DIR; export OSTYPE_HOST=$OSTYPE; $(declare -f build_kernel); build_kernel"
