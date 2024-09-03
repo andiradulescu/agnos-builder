@@ -2,7 +2,6 @@
 *.tar.gz
 
 /logs/
-agnos/
 output/
 build/
 tmp/
